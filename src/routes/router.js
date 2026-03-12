@@ -12,7 +12,7 @@ async function route_and_respond(message, intentData){
     const systemPrompt = prompts[intent];
 
     const res = await client.chat.completions.create({
-       model: "openai/gpt-oss-20b",
+       model: process.env.LLM_MODEL,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: message}

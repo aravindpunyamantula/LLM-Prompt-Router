@@ -16,7 +16,7 @@ async function classify_intent(message) {
 
   try {
     const response = await client.chat.completions.create({
-      model: "openai/gpt-oss-20b",
+      model: process.env.LLM_MODEL,
       messages: [{ role: "user", content: prompt }],
     });
     const text = response.choices[0].message.content;

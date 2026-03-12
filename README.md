@@ -10,8 +10,8 @@ The system is built using:
 
 * Node.js
 * Express.js
-* LLM API (OpenAI-compatible provider such as Groq/Grok)
-* Docker for containerized deployment
+* LLM API (OpenAI-compatible providers such as Groq or Grok)
+* Docker and Docker Compose for containerized deployment
 
 The service exposes an API endpoint that receives a user message, determines the intent, routes it to the appropriate expert prompt, and returns the generated response.
 
@@ -21,8 +21,8 @@ The service exposes an API endpoint that receives a user message, determines the
 
 The system follows a **two-stage LLM pipeline**.
 
-1. **Intent Classification**
-2. **Prompt Routing and Response Generation**
+1. Intent Classification
+2. Prompt Routing and Response Generation
 
 ### Processing Flow
 
@@ -35,7 +35,9 @@ User Request
 → Final Response to User
 → Log Entry Written
 
-### Step 1: Intent Classification
+---
+
+## Step 1: Intent Classification
 
 The system first determines **what the user is asking for**.
 
@@ -47,7 +49,7 @@ A lightweight LLM prompt is used to classify the user's intent into one of the p
 * `career`
 * `unclear`
 
-The classifier must return **structured JSON**:
+The classifier returns **structured JSON output**:
 
 ```
 {
@@ -56,28 +58,28 @@ The classifier must return **structured JSON**:
 }
 ```
 
-This step is optimized to be **fast and inexpensive**, since it only performs classification.
+This step is designed to be **fast and cost-efficient**, since it only performs classification.
 
 ---
 
-### Step 2: Prompt Routing
+## Step 2: Prompt Routing
 
 After classification, the router selects the appropriate **expert system prompt**.
 
 Each prompt represents a specialized AI persona.
 
-Example personas implemented:
+Implemented personas include:
 
 * **Code Expert** – Generates production-quality code and technical explanations.
-* **Data Analyst** – Interprets data patterns and suggests statistical insights.
-* **Writing Coach** – Provides feedback on clarity, tone, and structure of text.
-* **Career Advisor** – Offers practical career guidance and asks clarifying questions.
+* **Data Analyst** – Interprets data patterns and suggests statistical insights and visualizations.
+* **Writing Coach** – Provides feedback on clarity, tone, and structure of written text.
+* **Career Advisor** – Offers practical career advice and asks clarifying questions about goals.
 
-The selected system prompt is combined with the **original user message** and sent to the LLM for final response generation.
+The selected system prompt is combined with the **original user message** and sent to the LLM to generate the final response.
 
 ---
 
-### Handling Unclear Intent
+## Handling Unclear Intent
 
 If the classifier returns:
 
@@ -85,29 +87,29 @@ If the classifier returns:
 intent: "unclear"
 ```
 
-the system **does not guess a persona**.
+the system **does not route to any expert persona**.
 
-Instead it returns a clarification message such as:
+Instead it asks the user for clarification:
 
 ```
 Could you clarify if you need help with coding, data analysis, writing, or career advice?
 ```
 
-This prevents incorrect routing and improves reliability.
+This prevents incorrect routing and improves system reliability.
 
 ---
 
 # Logging and Observability
 
-Every request processed by the system is recorded in a log file:
+Every processed request is recorded in:
 
 ```
 route_log.jsonl
 ```
 
-The log file uses the **JSON Lines format**, where each line represents one request.
+The system uses the **JSON Lines (JSONL)** format, where each line represents one request.
 
-Example log entry:
+Example entry:
 
 ```
 {
@@ -120,11 +122,11 @@ Example log entry:
 }
 ```
 
-Logging provides observability and allows analysis of:
+This enables tracking and analysis of:
 
-* user behavior
-* routing accuracy
-* system responses
+* routing decisions
+* classifier accuracy
+* user request patterns
 
 ---
 
@@ -134,15 +136,17 @@ Logging provides observability and allows analysis of:
 llm-prompt-router
 │
 ├── Dockerfile
+├── docker-compose.yml
 ├── package.json
 ├── package-lock.json
 ├── README.md
 ├── route_log.jsonl
-└── .env
+├── .env.example
+│
 └── src
     ├── cli.js
     ├── config
-    │   └── congifGrok.js
+    │   └── configGrok.js
     ├── prompts
     │   └── prompts.js
     ├── routes
@@ -152,75 +156,58 @@ llm-prompt-router
     │   └── classifier.service.js
     └── utils
         └── logger.js
-
 ```
 
 ### Key Components
 
 **server.js**
 
-Main Express server that exposes the `/chat` endpoint and orchestrates the pipeline.
+Main Express server that exposes the `/chat` endpoint and orchestrates the classification and routing workflow.
 
 **classifier.service.js**
 
-Contains the `classify_intent()` function that calls the LLM and parses the JSON result.
+Implements the `classify_intent()` function that calls the LLM and parses the returned JSON classification.
 
 **router.js**
 
-Implements `route_and_respond()` which selects the expert persona prompt and generates the final response.
+Implements `route_and_respond()` which maps the classified intent to the correct expert system prompt and generates the final response.
 
 **prompts.js**
 
-Stores the expert system prompts for each persona.
+Contains the expert persona prompts used for generation.
 
 **logger.js**
 
-Handles request logging and writes structured entries to `route_log.jsonl`.
+Writes structured request logs to `route_log.jsonl`.
 
----
+**cli.js**
 
-# API Usage
-
-### Endpoint
-
-```
-POST /chat
-```
-
-### Request
-
-```
-{
- "message": "how do i sort an array in python?"
-}
-```
-
-### Response
-
-```
-{
- "intent": {
-  "intent": "code",
-  "confidence": 0.97
- },
- "response": "..."
-}
-```
+Optional CLI tool for testing the router directly from the terminal.
 
 ---
 
 # Environment Variables
 
-Create a `.env` file in the project root.
+The project uses environment variables for API keys and configuration.
 
-Example:
+Create a `.env` file based on `.env.example`.
+
+### Example `.env.example`
 
 ```
-API_KEY=your_llm_api_key
 PORT=3000
+LLM_API_KEY=your_llm_api_key_here
 ```
 
-The API key is used to authenticate requests to the LLM provider.
+Copy the example file:
+
+```
+cp .env.example .env
+```
+
+Then update `.env` with your actual API key.
+
+**Do not commit `.env` to the repository.**
 
 ---
 
@@ -248,7 +235,7 @@ http://localhost:3000
 
 # Running the Project with Docker
 
-Docker is used to containerize the application and ensure consistent runtime environments.
+Docker allows the application to run in a consistent environment across systems.
 
 ### Build the Docker image
 
@@ -270,9 +257,44 @@ http://localhost:3000
 
 ---
 
+# Running with Docker Compose
+
+Docker Compose simplifies running the full application stack.
+
+### docker-compose.yml
+
+```
+version: "3.8"
+
+services:
+  llm-router:
+    build: .
+    container_name: llm-router
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+```
+
+### Start the application
+
+```
+docker compose up --build
+```
+
+### Stop the application
+
+```
+docker compose down
+```
+
+---
+
 # Testing the API
 
-Example using curl:
+Example request using curl:
 
 ```
 curl -X POST http://localhost:3000/chat \
@@ -290,22 +312,22 @@ Logs are stored in:
 route_log.jsonl
 ```
 
-To inspect logs:
+View logs:
 
 ```
 cat route_log.jsonl
 ```
 
-To stream logs in real time:
+Stream logs in real time:
 
 ```
 tail -f route_log.jsonl
 ```
 
-If running inside Docker, logs can be viewed by entering the container:
+If running inside Docker:
 
 ```
-docker exec -it <container_id> bash
+docker exec -it llm-router bash
 cat route_log.jsonl
 ```
 
@@ -313,9 +335,9 @@ cat route_log.jsonl
 
 # Error Handling
 
-The system includes safeguards to prevent failures:
+The system includes safeguards to ensure stability.
 
-* If the LLM returns invalid JSON during classification, the system defaults to:
+* If the LLM returns malformed or invalid JSON during classification, the system safely defaults to:
 
 ```
 {
@@ -324,10 +346,59 @@ The system includes safeguards to prevent failures:
 }
 ```
 
-* If the intent is unclear, the system requests clarification rather than guessing.
+* If the classifier cannot confidently determine the intent, the system asks the user for clarification rather than incorrectly routing the request.
 
-These safeguards improve system robustness.
+These mechanisms ensure reliable operation even when external API responses are inconsistent.
 
 ---
+
+## CLI Interface
+
+The application also includes a **Command Line Interface (CLI)** that allows you to interact with the prompt router directly from the terminal without sending HTTP requests.
+
+The CLI uses the same internal pipeline as the API, meaning it will:
+
+1. Send your input message to the **intent classifier**.
+2. Detect the **intent and confidence score**.
+3. Route the request to the appropriate **expert persona prompt**.
+4. Generate a response using the LLM.
+5. Display the detected intent and response in the terminal.
+
+### Running the CLI
+
+Start the CLI with the following command:
+
+```
+npm run cli
+```
+
+After running the command, you can type messages directly into the terminal.
+
+Example:
+
+```
+$ npm run cli
+
+LLM Prompt Router CLI started.
+Type your message and press Enter.
+
+> how do i sort a list in python
+Intent: code
+Confidence: 0.97
+
+Response:
+<generated response>
+```
+
+### CLI Use Cases
+
+The CLI is useful for:
+
+* Quickly testing the **intent classification logic**
+* Debugging the **prompt routing behavior**
+* Verifying that different personas are being triggered correctly
+* Testing the system without using HTTP clients like Postman or curl
+
+The CLI interacts with the same core modules (`classifier.service.js`, `router.js`, and `logger.js`), ensuring consistent behavior between the CLI and the API server.
 
 

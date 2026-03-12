@@ -6,7 +6,7 @@ dotenv.config();
 
 const client = new OpenAI({
     apiKey:process.env.XAI_API_KEY,
-    baseURL:"https://api.groq.com/openai/v1"
+    baseURL:process.env.BASE_URL
 });
 
 module.exports =  client;
